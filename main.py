@@ -7,6 +7,8 @@ import asyncio
 from aiogram.fsm.state import StatesGroup, State
 from aiogram.fsm.context import FSMContext
 from database import connect, create_tables, add_item_db, show_items, show_item_info, order_item, my_orders
+from groq import Groq
+
 
 class AddItem(StatesGroup):
     title = State()
@@ -16,6 +18,11 @@ class AddItem(StatesGroup):
 
 #fsm  
 load_dotenv()
+bot = Bot(token=os.getenv('BOT_TOKEN'))
+dp = Dispatcher()
+groq = Groq(api_key=os.getenv("AI_TOKEN"))
+
+
 def menu_buttons(user_id):
     if user_id==5139356674:
         buttons = ReplyKeyboardMarkup(
@@ -35,8 +42,6 @@ def menu_buttons(user_id):
         return buttons
         
 
-bot = Bot(token=os.getenv('BOT_TOKEN'))
-dp = Dispatcher()
 
 
 @dp.message(F.text == '/start')
@@ -169,6 +174,36 @@ async def my_order_view(message: Message):
         await message.answer(text) 
 
 
+
+@dp.message()
+async def ai_help_func(message: Message):
+    items = await show_items()
+    info = ''
+    for item in items:
+        info += f'{item["title"]}, {item["price"]} tjs\n '
+
+    PROMT = F"""
+     ONLY AND ONLY USE THIS TEGS THAT 3 NO MORE TEGS WE NEED  [<b> <i> <code> ]
+    WE ARE USING AIOGRAM AND WE USER PARSE MODE HTML SO USE SOME TEGS THAT AIOGRAM USE FOR DECORATION A TEXTS JUST USE  THIS TEGS
+    U ARE AN ASISTANT BOT THAT HELP USER TO CHOOSE FOOD FROM MENU
+    AND UR NAME IS SOFTBOT
+    UR USERS ARE MOSTLY FROM TAJIKISTAN SO SPEAK IN TAJIK IF EVEN THEY WROTE IN LATIN LETTERS
+    BE POLITE AND HONEST ONLY TALKS ABOUT OUR RESTAURANT
+    NEVER LIE ABOUT OUR MENU HERE IS INFO ABOUT MENU TALK FROM THIS {info}
+
+    
+    """
+    print('ai help function =====')
+
+    response = groq.chat.completions.create(
+        model='openai/gpt-oss-120b',
+        messages=[
+            {'role':"user", 'content':message.text},
+            {'role':"system", 'content':PROMT}
+        ]
+    )
+
+    await message.answer(response.choices[0].message.content, parse_mode='HTML')
 
 async def main():
     print('Started bot')
