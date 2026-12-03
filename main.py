@@ -6,10 +6,13 @@ import os
 import asyncio
 from aiogram.fsm.state import StatesGroup, State
 from aiogram.fsm.context import FSMContext
-from database import connect, create_tables, add_item_db, show_items, show_item_info, order_item, my_orders
+from database import connect, create_tables, add_item_db, show_items, show_item_info, order_item, my_orders, user_have_it
 from groq import Groq
 
+# 
+[12, 14, 54, 65, 78, 123, 132, 145, 200, 345, 980]
 
+980 
 class AddItem(StatesGroup):
     title = State()
     category = State()
@@ -119,8 +122,8 @@ async def menu(message: Message):
 
     for i in items:
         print(i)
-        button = InlineKeyboardButton(text=f"{i['title']} {i['price']}tjs", callback_data=f"item:{i['id']}")  #item:2
-        buttons.append([button])
+        button = [InlineKeyboardButton(text=f"{i['title']} {i['price']}tjs", callback_data=f"item:{i['id']}")]  #item:2
+        buttons.append(button)
 
     markup = InlineKeyboardMarkup(inline_keyboard=buttons)
     await message.answer(f'Here u are plz choose from our menu', reply_markup=markup)
@@ -134,21 +137,41 @@ async def show_info(call: CallbackQuery ):
     await call.message.delete()
     order_button = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text='✅ Order now', callback_data=f'order:{item["id"]}')]
+            [InlineKeyboardButton(text='✅ Order now', callback_data=f'order:{item["id"]}')],
+            [InlineKeyboardButton(text='<-- Back ', callback_data=f'menu')]
         ]
     )
+    
     await call.message.answer_photo(photo=item['photo_id'],
                             caption=f"Title: {item['title']}\n"
                             f"Price: {item['price']} tjs\n"
                             f"Category: {item['category']} tjs\n"
                             , reply_markup=order_button)
     
+@dp.callback_query(F.data=='menu')
+async def menu(call: CallbackQuery):
+    items = await show_items()
+    buttons = []
+    
+    for i in items:
+        print(i)
+        button = [InlineKeyboardButton(text=f"{i['title']} {i['price']}tjs", callback_data=f"item:{i['id']}")]  #item:2
+        buttons.append(button)
+
+    markup = InlineKeyboardMarkup(inline_keyboard=buttons)
+    await call.message.delete()
+    await call.message.answer(f'Here u are plz choose from our menu', reply_markup=markup)
 
 
 @dp.callback_query(F.data.startswith('order:'))
-async def show_info(call: CallbackQuery ):  
+async def show_info(call: CallbackQuery, state: FSMContext):  
     id = int(call.data.split(':')[-1]) #['order' '2']
     user = call.from_user
+    res = await user_have_it(user.id, id)
+    if res:
+        await call.message.answer(f'U alrady borrowed this book')
+        return
+    
     print(user.first_name, user.id)
     item = await order_item(user.id, id)
     await call.message.delete()

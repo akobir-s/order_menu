@@ -81,7 +81,10 @@ async def order_item(user_tg_id, item_id):
         print('didnt add  order')
         return None
 
-
+async def user_have_it(user_tg_id, item_id):
+     res = await conn.fetchval('select 1 from orders where user_tg_id = $1 and item_id = $2', user_tg_id, item_id)
+     return res
+     
 
 async def my_orders(user_tg_id):
     try:
